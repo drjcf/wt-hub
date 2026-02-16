@@ -236,8 +236,8 @@ AI can only suggest tags from the controlled taxonomy. If Claude suggests a tag 
 ### Human-in-the-Loop (Firewall)
 Nothing reaches `published` status without human editor approval. AI pre-processes to reduce editor workload, but the final decision is always human.
 
-### Copyright-by-Default
-Contributors retain full copyright. AI 2030 gets a non-exclusive hosting license. CC licensing is opt-in, per-asset, with a 7-day grace period.
+### Copyright
+None. Do with it what you will. Make it your biatch.
 
 ### Monitoring
 Daily scheduled function checks for:
