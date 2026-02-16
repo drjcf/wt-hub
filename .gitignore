@@ -1,0 +1,38 @@
+# Dependencies
+node_modules/
+
+# Build output
+app/dist/
+public/build/
+
+# Environment variables & secrets
+.env
+.env.local
+.env.*.local
+cosknow.json
+
+# Firebase
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+database-debug.log
+pubsub-debug.log
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+
+# Debug
+.claude/

@@ -1,0 +1,97 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===== HELPER FUNCTIONS =====
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function hasRole(role) {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roles.hasAny([role]);
+    }
+
+    function isEditor() {
+      return hasRole('editor') || hasRole('admin');
+    }
+
+    function isAdmin() {
+      return hasRole('admin');
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // ===== ASSETS (Transformation Library) =====
+    match /assets/{assetId} {
+      // Anyone authenticated can read published assets
+      allow read: if isAuthenticated() && resource.data.status == 'published';
+
+      // Editors can read all assets (including drafts/in-review)
+      allow read: if isEditor();
+
+      // Contributors can read their own submissions
+      allow read: if isAuthenticated() && resource.data.contributor_uid == request.auth.uid;
+
+      // Authenticated users can create submissions (status must be 'submitted')
+      allow create: if isAuthenticated()
+        && request.resource.data.status == 'submitted'
+        && request.resource.data.contributor_uid == request.auth.uid
+        && request.resource.data.keys().hasAll([
+          'title', 'content', 'type', 'contributor_uid', 'contributor_name',
+          'license_type', 'status', 'created_at'
+        ]);
+
+      // Contributors can update their own submissions if still in draft/submitted
+      allow update: if isOwner(resource.data.contributor_uid)
+        && resource.data.status in ['draft', 'submitted', 'revision_requested']
+        && request.resource.data.status in ['draft', 'submitted'];
+
+      // Editors can update any asset (for review workflow)
+      allow update: if isEditor();
+
+      // Only admins can delete
+      allow delete: if isAdmin();
+    }
+
+    // ===== TAXONOMY =====
+    match /taxonomy/{tagId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    // ===== USERS =====
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId) || isAdmin();
+      // Only admins can modify roles
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['roles']);
+    }
+
+    // ===== REVIEWS =====
+    match /reviews/{reviewId} {
+      allow read: if isEditor() || (isAuthenticated() && resource.data.contributor_uid == request.auth.uid);
+      allow create: if isEditor();
+      allow update: if isEditor();
+    }
+
+    // ===== AI PROCESSING QUEUE =====
+    match /ai_queue/{taskId} {
+      // Only Cloud Functions should write here, but editors can read
+      allow read: if isEditor();
+      allow write: if false; // Cloud Functions use admin SDK
+    }
+
+    // ===== ANALYTICS =====
+    match /analytics/{docId} {
+      allow read: if isEditor();
+      allow write: if false; // Cloud Functions only
+    }
+  }
+}
